@@ -1,16 +1,12 @@
 #!/bin/bash
 
-# if any of the commands in your code fails for any reason, the entire script fails
 set -o errexit
-# fail exit if one of your pipe command fails
 set -o pipefail
-# exits if any of your variables is not set
 set -o nounset
 
 postgres_ready() {
 python << END
 import sys
-
 import psycopg2
 import urllib.parse as urlparse
 import os
@@ -20,7 +16,7 @@ dbname = url.path[1:]
 user = url.username
 password = url.password
 host = url.hostname
-port = url.port
+port = url.port or 5432
 
 try:
     psycopg2.connect(
@@ -28,30 +24,93 @@ try:
         user=user,
         password=password,
         host=host,
-        port=port
+        port=port,
+        connect_timeout=3
     )
 except psycopg2.OperationalError:
     sys.exit(-1)
 sys.exit(0)
-
 END
 }
+
+redis_ready() {
+python << END
+import sys
+import os
+from urllib.parse import urlparse
+import redis
+
+url_str = os.environ.get('CELERY_RESULT_BACKEND', os.environ.get('WS_MESSAGE_QUEUE', 'redis://localhost:6379/0'))
+url = urlparse(url_str)
+
+if url.scheme == 'redis' or url.scheme == 'rediss':
+    host = url.hostname or 'localhost'
+    port = url.port or 6379
+    db = int(url.path[1:]) if url.path and url.path != '/' else 0
+    password = url.password
+
+    try:
+        r = redis.Redis(
+            host=host,
+            port=port,
+            db=db,
+            password=password,
+            socket_connect_timeout=3,
+            socket_timeout=3
+        )
+        r.ping()
+        sys.exit(0)
+    except Exception:
+        sys.exit(-1)
+else:
+    sys.exit(0)
+END
+}
+
+rabbitmq_ready() {
+python << END
+import sys
+import os
+from urllib.parse import urlparse
+
+url_str = os.environ.get('CELERY_BROKER_URL', '')
+url = urlparse(url_str)
+
+if url.scheme == 'amqp' or url.scheme == 'amqps':
+    host = url.hostname or 'rabbitmq'
+    port = url.port or 5672
+
+    import socket
+    try:
+        sock = socket.create_connection((host, port), timeout=3)
+        sock.close()
+        sys.exit(0)
+    except Exception:
+        sys.exit(-1)
+else:
+    sys.exit(0)
+END
+}
+
 until postgres_ready; do
   >&2 echo 'Waiting for PostgreSQL to become available...'
   sleep 1
 done
 >&2 echo 'PostgreSQL is available'
 
-rabbitmq_ready() {
-    echo "Waiting for rabbitmq..."
+until redis_ready; do
+  >&2 echo 'Waiting for Redis to become available...'
+  sleep 1
+done
+>&2 echo 'Redis is available'
 
-    while ! nc -z rabbitmq 5672; do
+# Only check RabbitMQ if using it as broker
+if python -c "import os; from urllib.parse import urlparse; url = urlparse(os.environ.get('CELERY_BROKER_URL', '')); print('rabbitmq' if url.scheme in ['amqp', 'amqps'] else 'skip')" | grep -q 'rabbitmq'; then
+    until rabbitmq_ready; do
+      >&2 echo 'Waiting for RabbitMQ to become available...'
       sleep 1
     done
-
-    echo "rabbitmq started"
-}
-
-rabbitmq_ready
+    >&2 echo 'RabbitMQ is available'
+fi
 
 exec "$@"

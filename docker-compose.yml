@@ -4,10 +4,7 @@ services:
       context: .
       dockerfile: ./compose/local/fastapi/Dockerfile
     image: fastapi_celery_example_web
-    # '/start' is the shell script used to run the service
     command: /start
-    # this volume is used to map the files and folders on the host to the container
-    # so if we change code on the host, code in the docker container will also be changed
     volumes:
       - .:/app
     ports:
@@ -15,8 +12,11 @@ services:
     env_file:
       - .env/.dev-sample
     depends_on:
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    restart: on-failure
 
   db:
     image: postgres:16-alpine
@@ -26,9 +26,21 @@ services:
       - POSTGRES_DB=fastapi_celery
       - POSTGRES_USER=fastapi_celery
       - POSTGRES_PASSWORD=fastapi_celery
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fastapi_celery -d fastapi_celery"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: on-failure
 
   redis:
     image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: on-failure
 
   celery_worker:
     build:
@@ -41,8 +53,11 @@ services:
     env_file:
       - .env/.dev-sample
     depends_on:
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    restart: on-failure
 
   celery_beat:
     build:
@@ -55,8 +70,11 @@ services:
     env_file:
       - .env/.dev-sample
     depends_on:
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    restart: on-failure
 
   flower:
     build:
@@ -71,8 +89,11 @@ services:
     ports:
       - 5557:5555
     depends_on:
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    restart: on-failure
 
 volumes:
   postgres_data:

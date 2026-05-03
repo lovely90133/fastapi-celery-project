@@ -4,5 +4,16 @@ set -o errexit
 set -o pipefail
 set -o nounset
 
-alembic upgrade head
+for i in {1..30}; do
+    if alembic upgrade head; then
+        break
+    fi
+    if [ $i -eq 30 ]; then
+        echo "Alembic migration failed after 30 attempts"
+        exit 1
+    fi
+    echo "Alembic migration attempt $i failed, retrying in 2 seconds..."
+    sleep 2
+done
+
 uvicorn main:app --reload --reload-dir project --host 0.0.0.0

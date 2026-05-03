@@ -8,6 +8,8 @@ def route_task(name, args, kwargs, options, task=None, **kw):
     if ":" in name:
         queue, _ = name.split(":")
         return {"queue": queue}
+    if name.startswith("project.users.tasks."):
+        return {"queue": "high_priority"}
     return {"queue": "default"}
 
 
@@ -18,6 +20,12 @@ class BaseConfig:
         "DATABASE_URL", f"sqlite:///{BASE_DIR}/db.sqlite3"
     )
     DATABASE_CONNECT_DICT: dict = {}
+
+    DATABASE_POOL_SIZE: int = int(os.environ.get("DATABASE_POOL_SIZE", "10"))
+    DATABASE_MAX_OVERFLOW: int = int(os.environ.get("DATABASE_MAX_OVERFLOW", "20"))
+    DATABASE_POOL_TIMEOUT: int = int(os.environ.get("DATABASE_POOL_TIMEOUT", "30"))
+    DATABASE_POOL_RECYCLE: int = int(os.environ.get("DATABASE_POOL_RECYCLE", "1800"))
+    DATABASE_POOL_PRE_PING: bool = os.environ.get("DATABASE_POOL_PRE_PING", "true").lower() in ("true", "1", "yes")
     CELERY_BROKER_URL: str = os.environ.get(
         "CELERY_BROKER_URL", "redis://127.0.0.1:6379/0"
     )  # NEW
@@ -46,11 +54,6 @@ class BaseConfig:
         Queue("high_priority"),
         Queue("low_priority"),
     )
-    CELERY_TASK_ROUTES = {
-        "project.users.tasks.*": {
-            "queue": "high_priority",
-        },
-    }
     CELERY_TASK_ROUTES = (route_task,)
 
 
