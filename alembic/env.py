@@ -5,9 +5,9 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from project import create_app  # new
 from project.config import settings  # new
 from project.database import Base  # new
+from project.users.models import User  # new
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -23,7 +23,6 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 config.set_main_option("sqlalchemy.url", str(settings.DATABASE_URL))  # new
-fastapi_app = create_app()  # new
 
 target_metadata = Base.metadata  # new
 # other values from the config, defined by the needs of env.py,

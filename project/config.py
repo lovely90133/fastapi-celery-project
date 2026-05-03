@@ -33,6 +33,9 @@ class BaseConfig:
         "CELERY_RESULT_BACKEND", "redis://127.0.0.1:6379/0"
     )  # NEW
     CELERY_TASK_ALWAYS_EAGER: bool = False
+    CELERY_BROKER_CONNECTION_RETRY: bool = True
+    CELERY_BROKER_CONNECTION_MAX_RETRIES: int = 10
+    CELERY_REDIS_MAX_CONNECTIONS: int = 20
     WS_MESSAGE_QUEUE: str = os.environ.get(
         "WS_MESSAGE_QUEUE", "redis://127.0.0.1:6379/0"
     )

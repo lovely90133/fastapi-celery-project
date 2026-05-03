@@ -1,15 +1,16 @@
 import functools
 
 from celery.utils.time import get_exponential_backoff_interval
-from celery import current_app as current_celery_app, shared_task
+from celery import Celery, shared_task
 from celery.result import AsyncResult
 
 from project.config import settings
 
 
 def create_celery():
-    celery_app = current_celery_app
+    celery_app = Celery("project")
     celery_app.config_from_object(settings, namespace="CELERY")
+    celery_app.autodiscover_tasks(["project.users"])
 
     return celery_app
 
